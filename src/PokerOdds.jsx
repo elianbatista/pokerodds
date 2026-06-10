@@ -7,9 +7,9 @@ import "./PokerOdds.css";
    ============================================================ */
 
 const FACE = { 2:"2",3:"3",4:"4",5:"5",6:"6",7:"7",8:"8",9:"9",10:"10",11:"J",12:"Q",13:"K",14:"A" };
-const SING = { 2:"Dois",3:"Tr\u00eas",4:"Quatro",5:"Cinco",6:"Seis",7:"Sete",8:"Oito",9:"Nove",10:"Dez",11:"Valete",12:"Dama",13:"Rei",14:"\u00c1s" };
-const PLUR = { 2:"Dois",3:"Tr\u00eas",4:"Quatros",5:"Cincos",6:"Seis",7:"Setes",8:"Oitos",9:"Noves",10:"Dez",11:"Valetes",12:"Damas",13:"Reis",14:"\u00c1ses" };
-const SUIT_SYM = ["\u2660","\u2665","\u2666","\u2663"];
+const SING = { 2:"Dois",3:"Três",4:"Quatro",5:"Cinco",6:"Seis",7:"Sete",8:"Oito",9:"Nove",10:"Dez",11:"Valete",12:"Dama",13:"Rei",14:"Ás" };
+const PLUR = { 2:"Dois",3:"Três",4:"Quatros",5:"Cincos",6:"Seis",7:"Setes",8:"Oitos",9:"Noves",10:"Dez",11:"Valetes",12:"Damas",13:"Reis",14:"Áses" };
+const SUIT_SYM = ["♠","♥","♦","♣"];
 const SUIT_RED = [false, true, true, false];
 
 // Score a 5-card hand into a single comparable integer.
@@ -81,7 +81,7 @@ function madeName(cat, tb) {
     case 7: return `Quadra de ${PLUR[tb[0]]}`;
     case 6: return `Full House, ${PLUR[tb[0]]} com ${PLUR[tb[1]]}`;
     case 5: return `Flush, ${altoFor(tb[0])}`;
-    case 4: return `Sequ\u00eancia, ${altoFor(tb[0])}`;
+    case 4: return `Sequência, ${altoFor(tb[0])}`;
     case 3: return `Trinca de ${PLUR[tb[0]]}`;
     case 2: return `Dois Pares, ${PLUR[tb[0]]} e ${PLUR[tb[1]]}`;
     case 1: return `Par de ${PLUR[tb[0]]}`;
@@ -94,8 +94,31 @@ const VERDICTS = [
   { min: 1.35, label: "Forte", tone: "good" },
   { min: 1.05, label: "Na frente", tone: "good" },
   { min: 0.85, label: "Marginal", tone: "mid" },
-  { min: 0, label: "Azar\u00e3o", tone: "bad" },
+  { min: 0, label: "Azarão", tone: "bad" },
 ];
+
+function getTip(ratio, street) {
+  if (street === "Mão inicial") {
+    if (ratio >= 1.8) return { icon: "🔥", text: "Mão inicial excelente — aposte forte ou re-raise." };
+    if (ratio >= 1.35) return { icon: "✅", text: "Boa mão para abrir ou pagar um raise." };
+    if (ratio >= 1.05) return { icon: "👀", text: "Mão jogável — continue e observe o flop com atenção." };
+    if (ratio >= 0.85) return { icon: "⚠️", text: "Mão marginal — só continue em boa posição ou de graça." };
+    return { icon: "🗑️", text: "Mão fraca — prefira desistir antes do flop." };
+  }
+  if (street === "Mão final") {
+    if (ratio >= 1.8) return { icon: "🔥", text: "Mão final dominante — aposte com confiança total." };
+    if (ratio >= 1.35) return { icon: "✅", text: "Mão sólida no showdown — aposte ou pague." };
+    if (ratio >= 1.05) return { icon: "👀", text: "Ligeiramente à frente — aposte pequeno ou pague call." };
+    if (ratio >= 0.85) return { icon: "⚠️", text: "Situação apertada no final — pondere bem antes de subir." };
+    return { icon: "🗑️", text: "Mão final fraca — evite apostas altas." };
+  }
+  // flop / turn
+  if (ratio >= 1.8) return { icon: "🔥", text: "Mão dominante — aposte para proteger e maximizar o pote." };
+  if (ratio >= 1.35) return { icon: "✅", text: "Mão forte — continue apostando com pressão." };
+  if (ratio >= 1.05) return { icon: "👀", text: "Levemente à frente — continue se o preço for razoável." };
+  if (ratio >= 0.85) return { icon: "⚠️", text: "Situação apertada — avalie bem o pot odds antes de continuar." };
+  return { icon: "🗑️", text: "Desvantagem clara — considere desistir se a aposta for alta." };
+}
 
 /* ============================================================
    Component
@@ -239,6 +262,7 @@ export default function PokerOdds() {
     const verdict = VERDICTS.find((v) => ratio >= v.min);
 
     if (runId.current !== myId) return;
+    const street = known.length >= 7 ? "Mão final" : known.length >= 5 ? "Melhor mão até agora" : "Mão inicial";
     setResult({
       equityPct,
       winPct: (win / totalTrials) * 100,
@@ -249,7 +273,8 @@ export default function PokerOdds() {
       fair,
       verdict,
       handName,
-      street: known.length >= 7 ? "M\u00e3o final" : known.length >= 5 ? "Melhor m\u00e3o at\u00e9 agora" : "M\u00e3o inicial",
+      street,
+      tip: getTip(ratio, street),
     });
     setRunning(false);
     setProgress(1);
@@ -259,7 +284,7 @@ export default function PokerOdds() {
     <div className="pk-root">
       <div className="pk-table">
         <header className="pk-head">
-          <span className="pk-eyebrow">Texas Hold&rsquo;em</span>
+          <span className="pk-eyebrow">Texas Hold'em</span>
           <h1 className="pk-title">Chances na mesa</h1>
           <p className="pk-sub">Escolha suas cartas, configure a mesa e veja sua chance real de levar o pote.</p>
         </header>
@@ -267,7 +292,7 @@ export default function PokerOdds() {
         {/* HAND + BOARD */}
         <section className="pk-board">
           <div className="pk-group">
-            <span className="pk-grouplabel">Sua m\u00e3o</span>
+            <span className="pk-grouplabel">Sua mão</span>
             <div className="pk-slots">
               {[0, 1].map((i) => (
                 <Slot key={i} card={cards[i]} active={selected === i} label={SLOT_LABEL[i]}
@@ -279,7 +304,7 @@ export default function PokerOdds() {
           <div className="pk-divider" aria-hidden="true" />
 
           <div className="pk-group">
-            <span className="pk-grouplabel">Comunit\u00e1rias <em>opcional</em></span>
+            <span className="pk-grouplabel">Comunitárias <em>opcional</em></span>
             <div className="pk-slots pk-slots-board">
               {[2, 3, 4, 5, 6].map((i) => (
                 <Slot key={i} card={cards[i]} active={selected === i} label={SLOT_LABEL[i]} small
@@ -294,7 +319,7 @@ export default function PokerOdds() {
           <div className="pk-opp">
             <span className="pk-opplabel">Oponentes</span>
             <div className="pk-stepper">
-              <button onClick={() => changeOpponents(-1)} disabled={opponents <= 1 || running} aria-label="Um oponente a menos">&minus;</button>
+              <button onClick={() => changeOpponents(-1)} disabled={opponents <= 1 || running} aria-label="Um oponente a menos">−</button>
               <span className="pk-oppnum">{opponents}</span>
               <button onClick={() => changeOpponents(1)} disabled={opponents >= 8 || running} aria-label="Um oponente a mais">+</button>
             </div>
@@ -303,7 +328,7 @@ export default function PokerOdds() {
 
           <div className="pk-actions">
             <button className="pk-deal" onClick={run} disabled={!ready || running}>
-              {running ? "Distribuindo\u2026" : "Calcular chances"}
+              {running ? "Distribuindo…" : "Calcular chances"}
             </button>
             <button className="pk-reset" onClick={reset} disabled={running}>Limpar</button>
           </div>
@@ -313,8 +338,8 @@ export default function PokerOdds() {
         <section className="pk-picker">
           <div className="pk-pickhint">
             {cards[selected]
-              ? <>Trocando <strong>{SLOT_LABEL[selected]}</strong> &mdash; toque numa carta</>
-              : <>Escolhendo <strong>{SLOT_LABEL[selected]}</strong> &mdash; toque numa carta</>}
+              ? <>Trocando <strong>{SLOT_LABEL[selected]}</strong> — toque numa carta</>
+              : <>Escolhendo <strong>{SLOT_LABEL[selected]}</strong> — toque numa carta</>}
           </div>
           <div className="pk-deck">
             {[0, 1, 2, 3].map((s) => (
@@ -344,7 +369,7 @@ export default function PokerOdds() {
         {running && (
           <div className="pk-progress">
             <div className="pk-progbar"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-            <span className="pk-progtext">Simulando showdowns &middot; {Math.round(progress * 100)}%</span>
+            <span className="pk-progtext">Simulando showdowns · {Math.round(progress * 100)}%</span>
           </div>
         )}
 
@@ -364,7 +389,7 @@ export default function PokerOdds() {
             </div>
 
             <div className="pk-bar" role="img"
-              aria-label={`Vit\u00f3ria ${result.winPct.toFixed(0)} por cento, empate ${result.tiePct.toFixed(0)} por cento, derrota ${result.losePct.toFixed(0)} por cento`}>
+              aria-label={`Vitória ${result.winPct.toFixed(0)} por cento, empate ${result.tiePct.toFixed(0)} por cento, derrota ${result.losePct.toFixed(0)} por cento`}>
               <span className="pk-seg pk-win" style={{ width: `${result.winPct}%` }} />
               <span className="pk-seg pk-tie" style={{ width: `${result.tiePct}%` }} />
               <span className="pk-seg pk-lose" style={{ width: `${result.losePct}%` }} />
@@ -375,19 +400,26 @@ export default function PokerOdds() {
               <span><i className="pk-dot pk-lose" />Perde {result.losePct.toFixed(1)}%</span>
             </div>
 
+            {result.tip && (
+              <div className="pk-tip" data-tone={result.verdict.tone}>
+                <span className="pk-tip-icon">{result.tip.icon}</span>
+                <span className="pk-tip-text">{result.tip.text}</span>
+              </div>
+            )}
+
             <p className="pk-explain">
-              Numa mesa com {result.players} jogadores, uma divis\u00e3o igual seria <strong>{result.fair.toFixed(1)}%</strong>.
-              Voc\u00ea est\u00e1 com <strong>{result.equityPct.toFixed(1)}%</strong> &mdash; {" "}
+              Numa mesa com {result.players} jogadores, uma divisão igual seria <strong>{result.fair.toFixed(1)}%</strong>.
+              Você está com <strong>{result.equityPct.toFixed(1)}%</strong> — {" "}
               {result.equityPct >= result.fair
-                ? `${(result.equityPct / result.fair).toFixed(2)}\u00d7 a sua fatia justa.`
+                ? `${(result.equityPct / result.fair).toFixed(2)}× a sua fatia justa.`
                 : "abaixo da sua fatia justa."}
             </p>
           </section>
         )}
 
         <p className="pk-foot">
-          Equity puro das cartas, calculado em {(result?.trials || 12000).toLocaleString("pt-BR")} showdowns aleat\u00f3rios
-          contra m\u00e3os desconhecidas. \u00c9 a for\u00e7a das suas cartas &mdash; n\u00e3o leva em conta apostas, posi\u00e7\u00e3o ou como as pessoas realmente jogam.
+          Equity puro das cartas, calculado em {(result?.trials || 12000).toLocaleString("pt-BR")} showdowns aleatórios
+          contra mãos desconhecidas. É a força das suas cartas — não leva em conta apostas, posição ou como as pessoas realmente jogam.
         </p>
       </div>
     </div>
@@ -403,7 +435,7 @@ function Slot({ card, active, label, small, onClick, onClear }) {
           <span className="pk-cardrank">{FACE[card.r]}</span>
           <span className="pk-cardsuit">{SUIT_SYM[card.s]}</span>
           <span className="pk-cardpip">{SUIT_SYM[card.s]}</span>
-          <i className="pk-x" onClick={onClear} role="button" aria-label="Remover carta">&times;</i>
+          <i className="pk-x" onClick={onClear} role="button" aria-label="Remover carta">×</i>
         </span>
       ) : (
         <span className="pk-empty">{label}</span>
@@ -411,4 +443,3 @@ function Slot({ card, active, label, small, onClick, onClear }) {
     </button>
   );
 }
-
